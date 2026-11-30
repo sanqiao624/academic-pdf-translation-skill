@@ -142,6 +142,8 @@ Before completion, check:
 
 ## PDF Deliverable
 
+For PDF output, follow [the PDF workflow](references/pdf-workflow.md). Prepare the translated manifest, run the bundled renderer and checker, inspect the rendered pages, then deliver the verified PDF. Use a different backend when the source requires layout features beyond the template.
+
 When producing a translated PDF:
 
 1. Use a Chinese-capable embedded font and robust superscript/subscript formatting.

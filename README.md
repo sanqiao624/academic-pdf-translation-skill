@@ -34,6 +34,10 @@
 
 默认生成并验证中文译文 PDF。用户明确指定其他格式时，按指定格式交付。双语对照、学习笔记、术语表、参数表和文献综述笔记均需单独提出。
 
+## PDF 排版与检查
+
+技能包含可复用的 PDF 排版和检查脚本。用当前模型完成翻译后，按顺序记录正文、图注和表格，生成 PDF 并逐页检查。运行环境、输入示例和复测命令见 [PDF 工作流程](references/pdf-workflow.md)。[两页英文测试论文](examples/short-paper/source.pdf) 使用自制示意图和演示数据。
+
 ## 领域参考文件
 
 `SKILL.md` 保持跨学科通用；专业术语规则通过 `references/` 按需加载。第一版包含：
@@ -56,7 +60,7 @@ $skill-installer 请从 https://github.com/sanqiao624/academic-pdf-translation-s
 
 ### 手动安装到用户目录
 
-将整个目录复制到用户级 Skill 目录，并保留目录名和 `SKILL.md`：
+将仓库完整复制到用户级 Skill 目录，包括 scripts、references、examples、tests 和 requirements.txt，并使用目录名 academic-pdf-translation：
 
 ```text
 ~/.agents/skills/academic-pdf-translation/
@@ -143,11 +147,14 @@ $academic-pdf-translation
 
 ```text
 academic-pdf-translation-skill/
-├── SKILL.md   # Skill 元数据、工作流程和质量要求
-├── README.md  # 安装、使用及发布说明
-├── references/
-│   └── materials-manufacturing.md  # 材料与制造领域的术语和高风险检查
-└── LICENSE    # MIT License
+├── SKILL.md
+├── README.md
+├── requirements.txt
+├── scripts/                 # 排版与校验
+├── references/              # 领域术语与 PDF 工作流程
+├── examples/short-paper/    # 英文原件、示意图与固定译文
+├── tests/                   # 正例与故障检测用例
+└── LICENSE
 ```
 
 ## 贡献

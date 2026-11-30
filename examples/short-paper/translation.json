@@ -1,0 +1,59 @@
+{
+  "english_title": "Reading Scale Bars and Reporting Chemical Formulae in an Illustrative Aluminium Cross Section",
+  "chinese_title": "铝截面示意图中比例尺的读取与化学式的记录",
+  "blocks": [
+    {
+      "kind": "meta",
+      "text": "作者：示例编写组"
+    },
+    {
+      "kind": "heading",
+      "text": "摘要"
+    },
+    {
+      "kind": "paragraph",
+      "text": "本教学样例采用人工绘制的截面和示例数值，用于说明显微图像的记录方法。图 1 中的比例尺表示 20 μm。"
+    },
+    {
+      "kind": "heading",
+      "text": "观察与记录"
+    },
+    {
+      "kind": "paragraph",
+      "text": "将所标相记作 Al<sub>2</sub>CuMg。示例位错密度为 3.88 × 10<super>14</super> m<super>−2</super>，显微硬度为 112 HV<sub>0.1</sub>。有关铝合金沉积的实验背景见文献 [1]。"
+    },
+    {
+      "kind": "figure",
+      "file": "section.png",
+      "caption": "图 1　铝截面示意图及比例尺。",
+      "key": "图内标注　Matrix 为基体，Particle 为颗粒。",
+      "width_pt": 305
+    },
+    {
+      "kind": "table",
+      "caption": "表 1　示例记录值。",
+      "rows": [
+        [
+          "记录项",
+          "数值"
+        ],
+        [
+          "比例尺",
+          "20 μm"
+        ],
+        [
+          "显微硬度",
+          "112 HV<sub>0.1</sub>"
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "参考文献"
+    },
+    {
+      "kind": "reference",
+      "text": "[1] Zhou X, Zhang K, Sun Z, et al. Superior mechanical performance of 2024 Al alloy fabricated by additive friction stir deposition. Journal of Materials Research and Technology. 2026;41:5935–5944. <link href=\"https://doi.org/10.1016/j.jmrt.2026.02.159\">10.1016/j.jmrt.2026.02.159</link>"
+    }
+  ]
+}
