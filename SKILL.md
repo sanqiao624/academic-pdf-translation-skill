@@ -44,6 +44,8 @@ Unless the user specifies otherwise:
 
 ### 1. Inspect the Complete Paper
 
+For PDF deliverables, prepare and review the [source inventory](references/content-audit.md) before drafting. Use its IDs to track the translated blocks and record source pages for material that spans pages.
+
 Before formal translation, read enough of the entire paper to establish an internal context map:
 
 - research topic and objective
@@ -91,6 +93,8 @@ For each block:
 The user-facing output should contain the revised translation, not internal critique.
 
 ### 4. Perform a Global Audit
+
+Run the [source-to-translation audit](references/content-audit.md) before building the PDF. Check the actual wording against the original when numbers depend on specimen, direction or conditions, and when comparisons or uncertainty affect the claim. Resolve findings and record confirmed source contradictions with a translator's note.
 
 Before completion, check:
 

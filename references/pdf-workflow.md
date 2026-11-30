@@ -10,7 +10,7 @@ The renderer looks for installed Chinese TrueType fonts on Windows, macOS and Li
 
 ## Manifest
 
-Author the translation and compare it with the source before typesetting. Save UTF-8 JSON with `english_title` and `chinese_title` as plain strings and `blocks` in reading order. Place both titles only in the title fields. Copy the source's visible English wording, joining typographic line wraps. For the complete example see [translation.json](../examples/short-paper/translation.json).
+Follow the [content audit](content-audit.md) before typesetting. Review the source inventory, link the translated blocks to source IDs, and resolve findings against the original. Save UTF-8 JSON with `english_title` and `chinese_title` as plain strings and `blocks` in reading order. Place both titles only in the title fields. Copy the source's visible English wording, joining typographic line wraps. For the complete example see [translation.json](../examples/short-paper/translation.json).
 
 | Block kind | Required fields | Optional fields |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ Use a fresh preview directory for each run. The checker matches titles, their po
 ## Reproduce the smoke test
 
 ```sh
+python scripts/audit_translation.py examples/short-paper/source.pdf examples/short-paper/source-inventory.json examples/short-paper/translation.json
 python scripts/render_pdf.py examples/short-paper/translation.json example-zh.pdf
 python scripts/check_pdf.py examples/short-paper/translation.json example-zh.pdf --render-dir example-review
 python -m unittest discover -s tests -v

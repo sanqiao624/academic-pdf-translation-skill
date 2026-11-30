@@ -1,0 +1,232 @@
+{
+  "source_sha256": "c0e9808f5fcabf812671085115997e17f148f9690bf1755ee7852d00078e7a35",
+  "pages": 2,
+  "reviewed": true,
+  "pages_without_text": [],
+  "items": [
+    {
+      "id": "p1-b1",
+      "kind": "title",
+      "locations": [
+        {
+          "page": 1,
+          "bbox": [
+            48.0,
+            62.0,
+            540.024,
+            116.157
+          ],
+          "quote": "Reading Scale Bars and Reporting Chemical Formulae\nin an Illustrative Aluminium Cross Section"
+        }
+      ]
+    },
+    {
+      "id": "p1-b2",
+      "kind": "meta",
+      "locations": [
+        {
+          "page": 1,
+          "bbox": [
+            48.0,
+            157.175,
+            167.207,
+            172.289
+          ],
+          "quote": "Example Editorial Group"
+        }
+      ]
+    },
+    {
+      "id": "p1-b3",
+      "kind": "heading",
+      "locations": [
+        {
+          "page": 1,
+          "bbox": [
+            48.0,
+            207.02,
+            104.784,
+            226.298
+          ],
+          "quote": "Abstract"
+        }
+      ]
+    },
+    {
+      "id": "p1-b4",
+      "kind": "paragraph",
+      "locations": [
+        {
+          "page": 1,
+          "bbox": [
+            48.0,
+            240.0,
+            542.868,
+            274.213
+          ],
+          "quote": "This teaching example uses a drawn cross section and illustrative values to demonstrate how\nto record microscopy observations. The scale bar in Fig. 1 represents 20 µm."
+        }
+      ],
+      "checks": [
+        {
+          "source_quote": "scale bar in Fig. 1 represents 20 µm",
+          "accepted": [
+            "图 1 中的比例尺表示 20 μm"
+          ],
+          "label": "Retain the scale-bar value and unit"
+        }
+      ]
+    },
+    {
+      "id": "p1-b5",
+      "kind": "heading",
+      "locations": [
+        {
+          "page": 1,
+          "bbox": [
+            48.0,
+            364.02,
+            234.718,
+            383.298
+          ],
+          "quote": "Observations and recording"
+        }
+      ]
+    },
+    {
+      "id": "p1-b6",
+      "kind": "paragraph",
+      "locations": [
+        {
+          "page": 1,
+          "bbox": [
+            49.0,
+            401.388,
+            521.943,
+            447.816
+          ],
+          "quote": "The labelled phase is recorded as Al2CuMg. The illustrative dislocation density is 3.88 ×\n1014 m−2, and the microhardness is 112 HV0.1. See reference [1] for experimental\nbackground on aluminium alloy deposition."
+        }
+      ]
+    },
+    {
+      "id": "p2-b1",
+      "kind": "figure",
+      "locations": [
+        {
+          "page": 2,
+          "bbox": [
+            48.0,
+            278.175,
+            325.541,
+            293.289
+          ],
+          "quote": "Fig. 1. Schematic aluminium cross section and scale bar."
+        },
+        {
+          "page": 2,
+          "bbox": [
+            70.0,
+            65.31578063964844,
+            525.0,
+            261.6842041015625
+          ],
+          "visual": true
+        }
+      ]
+    },
+    {
+      "id": "p2-b2",
+      "kind": "table",
+      "locations": [
+        {
+          "page": 2,
+          "bbox": [
+            49.0,
+            324.376,
+            210.916,
+            342.34
+          ],
+          "quote": "Table 1. Illustrative records."
+        },
+        {
+          "page": 2,
+          "bbox": [
+            70.668,
+            341.776,
+            317.485,
+            359.74
+          ],
+          "quote": "Record\nValue"
+        },
+        {
+          "page": 2,
+          "bbox": [
+            52.0,
+            360.188,
+            167.398,
+            377.816
+          ],
+          "quote": "Scale bar\n20 µm"
+        },
+        {
+          "page": 2,
+          "bbox": [
+            52.0,
+            378.588,
+            188.322,
+            398.069
+          ],
+          "quote": "Microhardness 112 HV0.1"
+        }
+      ],
+      "checks": [
+        {
+          "source_quote": "Microhardness 112 HV0.1",
+          "target_path": [
+            "rows",
+            2,
+            1
+          ],
+          "exact": true,
+          "accepted": [
+            "112 HV0.1"
+          ],
+          "label": "Retain hardness in its original row"
+        }
+      ]
+    },
+    {
+      "id": "p2-b6",
+      "kind": "heading",
+      "locations": [
+        {
+          "page": 2,
+          "bbox": [
+            48.0,
+            505.02,
+            123.474,
+            524.298
+          ],
+          "quote": "References"
+        }
+      ]
+    },
+    {
+      "id": "p2-b7",
+      "kind": "reference",
+      "locations": [
+        {
+          "page": 2,
+          "bbox": [
+            49.0,
+            533.388,
+            543.784,
+            579.816
+          ],
+          "quote": "[1] Zhou X, Zhang K, Sun Z, et al. Superior mechanical performance of 2024 Al alloy\nfabricated by additive friction stir deposition. Journal of Materials Research and Technology.\n2026;41:5935–5944. 10.1016/j.jmrt.2026.02.159"
+        }
+      ]
+    }
+  ]
+}
