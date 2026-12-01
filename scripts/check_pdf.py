@@ -2,9 +2,11 @@
 import argparse
 import re
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 import pymupdf
 
+from bilingual_pdf import paired_sources
 from paper import inline, read_paper, region_specs, text_fields
 from table_manifest import prepare_tables
 
@@ -13,9 +15,10 @@ def compact(text):
     return re.sub(r"\s+", "", text)
 
 
-def inspect(pdf, manifest, previews=None, source_pdf=None):
+def inspect(pdf, manifest, previews=None, source_pdf=None, *, bilingual_inventory=None):
     expected = prepare_tables(read_paper(manifest))
     specs = region_specs(expected)
+    sources = paired_sources(expected, bilingual_inventory, source_pdf)
     tables = {i: block for i, block in enumerate(expected["blocks"], 1)
               if block["kind"] == "table" and "header_rows" in block}
     errors, placements, table_bounds = [], {}, {}
@@ -92,7 +95,10 @@ def inspect(pdf, manifest, previews=None, source_pdf=None):
             region_end = last_position = (page_no, rect.y1 - 2)
         table = table_bounds.get(number)
         first_note = (1 + len(block["rows"]) * len(block["rows"][0])) if table else None
-        for field_index, field in enumerate(text_fields(block)):
+        label, english = sources.get(number, ("", ""))
+        fields = [(None, field) for field in (escape(label), english) if field]
+        fields.extend(enumerate(text_fields(block)))
+        for field_index, field in fields:
             root = inline(field)
             needle = compact("".join(root.itertext()))
             if not needle:
@@ -107,16 +113,19 @@ def inspect(pdf, manifest, previews=None, source_pdf=None):
                     if (first[0], first[1]) < region_end:
                         errors.append(f"Block {number}: text precedes its original region")
                     region_end = None
+                if number in sources and field_index in {None, 0} and last_position:
+                    if (first[0], first[1] + 2) < last_position:
+                        errors.append(f"Block {number}: bilingual text is out of reading order")
                 last_position = (last[0], last[2])
                 if table and field_index == 0:
                     top, _ = table
                     if last[0] != top[0] or last[2] > top[1] + 2:
                         errors.append(f"Table block {number}: detached caption")
-                if first_note is not None and field_index >= first_note:
+                if first_note is not None and field_index is not None and field_index >= first_note:
                     end_page, end_y = table[1]
                     if (first[0], first[1] + 2) < (end_page, end_y):
                         errors.append(f"Table block {number}: note precedes its final row")
-                if kind == "figure" and field_index == 0 and visual:
+                if kind == "figure" and field_index in {None, 0} and visual:
                     page_no, image_box = visual
                     if first[0] != page_no or last[0] != page_no or first[1] < image_box.y1 - 2:
                         errors.append(f"Figure {figure_count}: detached caption")

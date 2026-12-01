@@ -59,7 +59,7 @@ Do not present this internal map or a preliminary summary unless the user asks f
 
 ### 2. Maintain a Global, Domain-Aware Glossary
 
-Create an internal glossary containing the English term, preferred Chinese translation, abbreviation, and any context restriction.
+Create an internal glossary containing the English term, preferred Chinese translation, abbreviation, and any context restriction. Use available project preferences when applicable. Record paper-defined abbreviations and directional labels from the original pages. For saved term preferences or work spanning sessions, follow the [translation workspace](references/translation-workspace.md).
 
 - On first meaningful appearance, normally use `中文术语（English term, abbreviation）`.
 - Afterwards, use the chosen Chinese term or established abbreviation consistently.
@@ -91,6 +91,8 @@ For each block:
 5. Revise only where accuracy or Chinese readability requires it.
 
 The user-facing output should contain the revised translation, not internal critique.
+
+When resuming a saved translation, locate the workspace, check its original PDF and use the next pending section and saved glossary. Approve each reviewed section before moving on. Merge the finished sections before the full audit.
 
 ### 4. Perform a Global Audit
 
@@ -182,7 +184,7 @@ Do not overuse translator notes.
 ## Output Modes
 
 - **Chinese translation:** default. Preserve the source structure and place the English title above the Chinese title as specified in Defaults.
-- **Bilingual paragraphs:** use only when requested; show each source paragraph followed by its Chinese translation.
+- **Bilingual paragraphs:** on request, use `finish_pdf.py --bilingual` for a PDF with the reviewed English above its Chinese translation and original PDF page numbers. Use [the bilingual workflow](references/pdf-workflow.md#bilingual-pdf) to confirm captions and original typesetting.
 - **Translation with study notes:** use only when requested; keep notes separate from the translation.
 
 For a long chat-based translation, stop only at a natural boundary, state the exact stopping point, and continue from there without restarting or summarizing untranslated sections. For file deliverables, generate and verify the complete translation in the selected format.

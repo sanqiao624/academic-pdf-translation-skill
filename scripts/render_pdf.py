@@ -14,6 +14,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (BaseDocTemplate, Flowable, Frame, Image, KeepTogether,
                                 LongTable, PageTemplate, Paragraph, Spacer, TableStyle)
 
+from bilingual_pdf import paired_sources
 from paper import inline, read_paper, region_specs, text_fields
 from table_manifest import grid, prepare_tables
 
@@ -21,6 +22,7 @@ WIDTH, HEIGHT = A4
 MARGIN = 48
 COLUMN = WIDTH - 2 * MARGIN
 BLUE = colors.HexColor("#215567")
+SOURCE_COLOR = colors.HexColor("#3e4b53")
 
 
 def fonts(custom):
@@ -76,9 +78,10 @@ class TableCell(Paragraph):
                            "bbox": [x, HEIGHT - y - self.height, x + self.width, HEIGHT - y]})
 
 
-def build(manifest, output, font=None, source_pdf=None):
+def build(manifest, output, font=None, source_pdf=None, *, bilingual_inventory=None):
     paper = prepare_tables(read_paper(manifest))
     specs = region_specs(paper)
+    sources = paired_sources(paper, bilingual_inventory, source_pdf)
     dimensions, placements, table_cells = {}, {}, {}
     if source_pdf is not None and Path(source_pdf).resolve() == output.resolve():
         raise ValueError("The translated output must differ from the original PDF")
@@ -94,8 +97,10 @@ def build(manifest, output, font=None, source_pdf=None):
     bold = fonts(font)
     def paragraph(text, size=10.8, color=colors.HexColor("#20282d"), face="CJK", cell_position=None, **options):
         inline(text)
+        options.setdefault("wordWrap", "CJK")
+        options.setdefault("spaceAfter", 5)
         style = ParagraphStyle("body", fontName=face, fontSize=size, leading=size * 1.55,
-                               textColor=color, wordWrap="CJK", spaceAfter=5, **options)
+                               textColor=color, **options)
         if cell_position is None:
             return Paragraph(text, style)
         cell = TableCell(text, style)
@@ -110,6 +115,16 @@ def build(manifest, output, font=None, source_pdf=None):
         for field in text_fields(block):
             inline(field)
         kind = block["kind"]
+        original_text = []
+        if number in sources:
+            label, english = sources[number]
+            original_text.append(paragraph(escape(label), 8.4, BLUE, keepWithNext=True,
+                                           spaceBefore=4, spaceAfter=2))
+            if english:
+                original_text.append(paragraph(english, 9.6, SOURCE_COLOR, wordWrap=None,
+                                               keepWithNext=kind in {"heading", "table"}))
+        if kind not in {"figure", "equation", "table"}:
+            story.extend(original_text)
         if kind == "heading":
             head = paragraph(block["text"], 13, BLUE, bold, keepWithNext=True, spaceBefore=7)
             head.outline_title = head.getPlainText()
@@ -128,7 +143,7 @@ def build(manifest, output, font=None, source_pdf=None):
                     raise ValueError("Figure must be inside the manifest directory")
                 pic = Image(str(image_path))
                 pic._restrictSize(width, HEIGHT * 0.51)
-            group = [Spacer(1, 5), pic, Spacer(1, 5)]
+            group = [Spacer(1, 5), pic, Spacer(1, 5), *original_text]
             if kind == "figure":
                 group.append(paragraph(block["caption"], 10, BLUE))
                 if block.get("key"):
@@ -144,6 +159,8 @@ def build(manifest, output, font=None, source_pdf=None):
                 tracked = table_cells.setdefault(str(number), [])
                 # Make the caption a non-repeating row so long tables can fill this page.
                 caption = paragraph(block["caption"], 10, BLUE)
+                if original_text:
+                    caption = [*original_text, caption]
                 style.extend([("BACKGROUND", (0, 1), (-1, headers), colors.HexColor("#e7eff1")),
                               ("LINEBELOW", (0, headers), (-1, headers), 0.35, BLUE),
                               ("LEFTPADDING", (0, 0), (-1, 0), 0),
@@ -159,6 +176,7 @@ def build(manifest, output, font=None, source_pdf=None):
                 repeated = tuple(range(1, headers+1))
             else:
                 style.append(("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e7eff1")))
+                story.extend(original_text)
                 story.append(paragraph(block["caption"], 10, BLUE, keepWithNext=True))
                 cells = [[paragraph(cell, 9) for cell in row] for row in rows]
                 repeated = 1

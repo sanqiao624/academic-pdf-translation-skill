@@ -95,12 +95,15 @@ def target_text(block, path):
     return plain(value)
 
 
-def audit(pdf, inventory, paper):
+def audit(pdf, inventory, paper, *, section_ids=None):
     paper = prepare_tables(paper)
     specs = region_specs(paper)
     items = validate_inventory(pdf, inventory)
     records = {item["id"]: item for item in items}
     order = {item["id"]: index for index, item in enumerate(items)}
+    section = None if section_ids is None else set(section_ids)
+    if section is not None and (not section or section - order.keys() or items[0]["id"] in section):
+        raise ValueError("Section IDs must identify the non-title source items to audit")
     linked = defaultdict(list)
     findings = []
     used_text = set()
@@ -156,6 +159,8 @@ def audit(pdf, inventory, paper):
             item = records.get(item_id)
             if item is None:
                 finding("unknown-id", item_id, "Source ID is absent from the original inventory", number)
+            elif section is not None and item_id not in section:
+                finding("outside-section", item_id, "Source ID belongs to another section", number)
             elif block["kind"] not in KINDS[item["kind"]]:
                 finding("wrong-kind", item_id, "Source and translation block types do not correspond", number)
             else:
@@ -196,6 +201,8 @@ def audit(pdf, inventory, paper):
 
     for item in items[1:]:
         item_id = item["id"]
+        if section is not None and item_id not in section:
+            continue
         blocks = linked[item_id]
         if not blocks:
             finding("missing", item_id, "No corresponding translated content")
@@ -258,7 +265,7 @@ def audit(pdf, inventory, paper):
         if key in known_conflicts or len(set(ids)) < 2 or any(uid not in records for uid in ids):
             raise ValueError(f"{key}: a source conflict needs a unique ID and two known source items")
         known_conflicts.add(key)
-        if not conflict_notes[key]:
+        if section is None and not conflict_notes[key]:
             finding("conflict-note", ids[0], conflict["summary"])
             findings[-1]["locations"] = [
                 loc for uid in ids for loc in records[uid]["locations"]

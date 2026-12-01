@@ -81,6 +81,18 @@ This command uses ReportLab, PyMuPDF and Pillow in the same Python environment. 
 
 Use a fresh preview directory for each run. The checker matches titles, their positions, ordered text, repeated structured table headers and physical cell positions, figure placements with captions, links and missing glyphs against the manifest. Compare the manifest's title and content directly to the source as well. Open every numbered page image. Inspect long titles, scale bars, captions, table rows and the actual baselines of chemical subscripts and exponents. Fix the manifest or layout and rerun until both checks pass.
 
+## Bilingual PDF
+
+Use the reviewed inventory and the same translated manifest as the Chinese edition.
+
+```sh
+python scripts/finish_pdf.py original.pdf work/source-inventory.json work/paper.json work/bilingual.pdf --bilingual --render-dir work/bilingual-review
+```
+
+The PDF shows physical original page numbers and puts the reviewed English above its corresponding translation. Consecutive translated blocks linked to the same original item share one English passage. The English text uses the original PDF's text spans to restore native superscripts and subscripts where the quotation aligns with those spans. Check mathematical notation and chemical formulas against the original page in the visual review.
+
+Figures and tables each have one copy with English and Chinese captions. Equations remain in their reviewed original form. The reference list appears once, in its original language. Check that each original caption is quoted in the inventory, including when the crop itself has no searchable text. A conventional `Fig. 1` or `Table 1` caption is recognized from the first matching location. Set `caption_locations` to zero-based indices of the verified caption locations for other styles or a caption spanning several locations. For an object with no original caption, use an empty list to show only its page label.
+
 ## Reproduce the smoke test
 
 ```sh
