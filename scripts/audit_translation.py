@@ -9,12 +9,14 @@ from pathlib import Path
 import pymupdf
 
 from extract_source import fingerprint
-from paper import inline, read_paper, text_fields
+from source_ocr import original_rect
+from paper import inline, read_paper, region_specs, text_fields
+from table_manifest import prepare_tables
 
 
 KINDS = {
     "title": {"title"}, "meta": {"meta"}, "heading": {"heading"},
-    "paragraph": {"paragraph"}, "equation": {"paragraph"},
+    "paragraph": {"paragraph"}, "equation": {"paragraph", "equation"},
     "figure": {"figure"}, "table": {"table"}, "footnote": {"note"},
     "reference": {"reference"},
 }
@@ -66,7 +68,7 @@ def validate_inventory(pdf, inventory):
                     raise ValueError(f"{item_id}: invalid source page {page}")
                 x0, y0, x1, y1 = location["bbox"]
                 box = pymupdf.Rect(x0, y0, x1, y1)
-                if box.is_empty or not doc[page - 1].rect.contains(box):
+                if box.is_empty or not original_rect(doc[page - 1]).contains(box):
                     raise ValueError(f"{item_id}: invalid page {page} rectangle")
                 quote = location.get("quote", "")
                 if location.get("visual") is True:
@@ -94,6 +96,8 @@ def target_text(block, path):
 
 
 def audit(pdf, inventory, paper):
+    paper = prepare_tables(paper)
+    specs = region_specs(paper)
     items = validate_inventory(pdf, inventory)
     records = {item["id"]: item for item in items}
     order = {item["id"]: index for index, item in enumerate(items)}
@@ -102,8 +106,10 @@ def audit(pdf, inventory, paper):
     used_text = set()
     conflict_notes = defaultdict(list)
 
-    def finding(code, item_id, message, block=None, source_quote=None, target=None):
-        locations = records.get(item_id, {}).get("locations", [])
+    def finding(code, item_id, message, block=None, source_quote=None, target=None,
+                *, evidence_location=None, target_path=None):
+        locations = ([evidence_location] if evidence_location is not None
+                     else records.get(item_id, {}).get("locations", []))
         findings.append({
             "code": code, "source_id": item_id, "locations": locations,
             "block": block, "message": message,
@@ -111,6 +117,8 @@ def audit(pdf, inventory, paper):
                 " ".join(loc.get("quote", "") for loc in locations)[:420],
             "translation": target,
         })
+        if target_path is not None:
+            findings[-1]["target_path"] = target_path
 
     title = items[0]
     title_text = "\n".join(loc.get("quote", "") for loc in title["locations"])
@@ -133,7 +141,7 @@ def audit(pdf, inventory, paper):
             continue
         if not isinstance(source_ids, list) or not all(isinstance(i, str) for i in source_ids):
             raise ValueError(f"Translation block {number}: source_ids must be a list of IDs")
-        if not source_ids or not actual.strip():
+        if not source_ids or (not actual.strip() and number not in specs):
             finding("unmapped", None, "Unmapped or empty translation block", number, target=actual[:420])
             continue
         signature = (tuple(source_ids), compact(actual))
@@ -156,6 +164,30 @@ def audit(pdf, inventory, paper):
                 if position <= frontier and item_id not in previous:
                     finding("order", item_id, "Source ID is repeated non-consecutively or out of order", number)
                 linked[item_id].append((number, block))
+        if number in specs:
+            spec = specs[number]
+            if not any(
+                area["page"] == spec["page"] and
+                max(abs(a-b) for a,b in zip(area["bbox"], spec["bbox"])) < 0.5
+                for item_id in source_ids if item_id in records
+                for area in records[item_id]["locations"]
+            ):
+                finding("source-region", source_ids[0],
+                        "The output crop must match a reviewed original region", number)
+        if block.get("table_source_pages"):
+            original_pages = {
+                location["page"] for uid in source_ids
+                if uid in records and records[uid]["kind"] == "table"
+                for location in records[uid]["locations"]
+            }
+            absent = set(block["table_source_pages"]) - original_pages
+            if absent:
+                finding("table-pages", source_ids[0], f"Unreviewed original table pages: {sorted(absent)}", number)
+            caption = plain(block["caption"]).strip()
+            pattern = r"^(?:表[ \t]*|Table[ \t]+)" + re.escape(block["table_number"]) + r"(?=$|[\s.:：．、（(–—-])"
+            if not re.match(pattern, caption, re.IGNORECASE):
+                finding("table-number", source_ids[0], "Table caption must retain the original table number", number,
+                        target=caption, target_path=["caption"])
         if positions:
             if positions != list(range(positions[0], positions[0] + len(positions))):
                 finding("merge", source_ids[0], "Merged source IDs must follow adjacent source items", number)
@@ -172,7 +204,9 @@ def audit(pdf, inventory, paper):
         combined = "\n".join(target_text(block, None) for _, block in blocks)
         if "citations" in item:
             expected_citations = set(item["citations"])
-        elif item["kind"] in {"paragraph", "footnote", "equation"}:
+        elif item["kind"] in {"paragraph", "footnote", "equation"} and not any(
+            number in specs for number, _ in blocks
+        ):
             expected_citations = citations(source)
         else:
             expected_citations = set()
@@ -183,8 +217,16 @@ def audit(pdf, inventory, paper):
                     target=combined[:420])
         for check in item.get("checks", []):
             source_quote = check["source_quote"]
+            location_index = check.get("source_location")
+            location = None
+            evidence = source
+            if location_index is not None:
+                if type(location_index) is not int or not 0 <= location_index < len(item["locations"]):
+                    raise ValueError(f"{item_id}: invalid evidence source_location")
+                location = item["locations"][location_index]
+                evidence = location.get("quote", "")
             choices = [compact(phrase) for phrase in check["accepted"]]
-            if not compact(source_quote) or compact(source_quote) not in compact(source):
+            if not compact(source_quote) or compact(source_quote) not in compact(evidence):
                 raise ValueError(f"{item_id}: evidence check does not quote the reviewed source")
             if not choices or not all(choices):
                 raise ValueError(f"{item_id}: evidence check needs an accepted wording")
@@ -192,13 +234,22 @@ def audit(pdf, inventory, paper):
             try:
                 observed = "\n".join(target_text(block, path) for _, block in blocks)
             except (IndexError, KeyError, TypeError, ValueError):
-                finding("target-field", item_id, f"Missing target field: {path}", indices, source_quote)
+                finding("target-field", item_id, f"Missing target field: {path}", indices, source_quote,
+                        evidence_location=location, target_path=path)
                 continue
+            if location and path and len(path) == 3 and path[0] == "rows":
+                row = path[1]
+                for _, block in blocks:
+                    row_pages = block.get("table_row_pages")
+                    if row_pages and row >= block["header_rows"] and row_pages[row] != location["page"]:
+                        finding("table-cell-page", item_id, "Cell evidence is on a different original table page",
+                                indices, source_quote, evidence_location=location, target_path=path)
             normalized = compact(observed)
             matches = (normalized in choices if check.get("exact") else
                        any(choice in normalized for choice in choices))
             if not matches:
-                finding("evidence", item_id, check["label"], indices, source_quote, observed[:420])
+                finding("evidence", item_id, check["label"], indices, source_quote, observed[:420],
+                        evidence_location=location, target_path=path)
     conflicts = []
     known_conflicts = set()
     for conflict in inventory.get("conflicts", []):
@@ -244,6 +295,8 @@ def main():
         pages = sorted({loc["page"] for loc in issue["locations"]})
         print(f"{issue['code']} | source {issue['source_id']} | pages {pages} | "
               f"translation blocks {issue['block']} | {issue['message']}")
+        if "target_path" in issue:
+            print(f"  Target: {issue['target_path']}")
         if issue["source_quote"]:
             print(f"  Source: {issue['source_quote']}")
         if issue["translation"]:

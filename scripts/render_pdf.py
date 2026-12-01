@@ -1,5 +1,6 @@
 """Typeset a translated paper using ReportLab."""
 import argparse
+import math
 import os
 import tempfile
 from pathlib import Path
@@ -10,10 +11,11 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (BaseDocTemplate, Frame, Image, KeepTogether,
+from reportlab.platypus import (BaseDocTemplate, Flowable, Frame, Image, KeepTogether,
                                 LongTable, PageTemplate, Paragraph, Spacer, TableStyle)
 
-from paper import inline, read_paper, text_fields
+from paper import inline, read_paper, region_specs, text_fields
+from table_manifest import grid, prepare_tables
 
 WIDTH, HEIGHT = A4
 MARGIN = 48
@@ -50,20 +52,61 @@ class PaperDoc(BaseDocTemplate):
             self.canv.addOutlineEntry(flowable.outline_title, key)
 
 
-def build(manifest, output, font=None):
-    paper = read_paper(manifest)
+class OriginalRegion(Flowable):
+    def __init__(self, index, size, width, placements):
+        super().__init__()
+        self.index = index
+        self.placements = placements
+        self.hAlign = "CENTER"
+        factor = min(width / size[0], HEIGHT * 0.51 / size[1])
+        self.width, self.height = (edge * factor for edge in size)
+
+    def draw(self):
+        x, y = self.canv.absolutePosition(0, 0)
+        self.placements[self.index] = (self.canv.getPageNumber() - 1,
+            [x, HEIGHT - y - self.height, x + self.width, HEIGHT - y])
+
+
+class TableCell(Paragraph):
+    def draw(self):
+        super().draw()
+        x, y = self.canv.absolutePosition(0, 0)
+        placements, row, column = self.cell_position
+        placements.append({"row": row, "column": column, "page": self.canv.getPageNumber() - 1,
+                           "bbox": [x, HEIGHT - y - self.height, x + self.width, HEIGHT - y]})
+
+
+def build(manifest, output, font=None, source_pdf=None):
+    paper = prepare_tables(read_paper(manifest))
+    specs = region_specs(paper)
+    dimensions, placements, table_cells = {}, {}, {}
+    if source_pdf is not None and Path(source_pdf).resolve() == output.resolve():
+        raise ValueError("The translated output must differ from the original PDF")
+    if specs:
+        if source_pdf is None:
+            raise ValueError("Supply --source-pdf for figures or equations cropped from the original")
+        import pymupdf
+        from pdf_regions import source_box
+        with pymupdf.open(source_pdf) as source:
+            for index, spec in specs.items():
+                _, rect = source_box(source, spec)
+                dimensions[index] = rect.width, rect.height
     bold = fonts(font)
-    def paragraph(text, size=10.8, color=colors.HexColor("#20282d"), face="CJK", **options):
+    def paragraph(text, size=10.8, color=colors.HexColor("#20282d"), face="CJK", cell_position=None, **options):
         inline(text)
         style = ParagraphStyle("body", fontName=face, fontSize=size, leading=size * 1.55,
                                textColor=color, wordWrap="CJK", spaceAfter=5, **options)
-        return Paragraph(text, style)
+        if cell_position is None:
+            return Paragraph(text, style)
+        cell = TableCell(text, style)
+        cell.cell_position = cell_position
+        return cell
 
     story = [KeepTogether([
         paragraph(escape(paper["english_title"]), 14, BLUE),
         paragraph(escape(paper["chinese_title"]), 20, face=bold),
     ])]
-    for block in paper["blocks"]:
+    for number, block in enumerate(paper["blocks"], 1):
         for field in text_fields(block):
             inline(field)
         kind = block["kind"]
@@ -71,27 +114,61 @@ def build(manifest, output, font=None):
             head = paragraph(block["text"], 13, BLUE, bold, keepWithNext=True, spaceBefore=7)
             head.outline_title = head.getPlainText()
             story.append(head)
-        elif kind == "figure":
-            root = manifest.parent.resolve()
-            image_path = (root / block["file"]).resolve()
-            if not image_path.is_relative_to(root):
-                raise ValueError("Figure must be inside the manifest directory")
-            pic = Image(str(image_path))
-            pic._restrictSize(min(COLUMN, float(block.get("width_pt", COLUMN))), HEIGHT * 0.51)
-            group = [Spacer(1, 5), pic, Spacer(1, 5), paragraph(block["caption"], 10, BLUE)]
-            if block.get("key"):
-                group.append(paragraph(block["key"], 9))
+        elif kind in {"figure", "equation"}:
+            width = float(block.get("width_pt", COLUMN))
+            if not math.isfinite(width) or width <= 0:
+                raise ValueError(f"Block {number}: width_pt must be positive and finite")
+            width = min(COLUMN, width)
+            if number in dimensions:
+                pic = OriginalRegion(number, dimensions[number], width, placements)
+            else:
+                root = manifest.parent.resolve()
+                image_path = (root / block["file"]).resolve()
+                if not image_path.is_relative_to(root):
+                    raise ValueError("Figure must be inside the manifest directory")
+                pic = Image(str(image_path))
+                pic._restrictSize(width, HEIGHT * 0.51)
+            group = [Spacer(1, 5), pic, Spacer(1, 5)]
+            if kind == "figure":
+                group.append(paragraph(block["caption"], 10, BLUE))
+                if block.get("key"):
+                    group.append(paragraph(block["key"], 9))
             story.append(KeepTogether(group))
         elif kind == "table":
-            rows = block["rows"]
-            if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
-                raise ValueError("Table rows must have equal, positive length")
-            caption = paragraph(block["caption"], 10, BLUE, keepWithNext=True)
-            table = LongTable([[paragraph(cell, 9) for cell in row] for row in rows],
-                              colWidths=[COLUMN / len(rows[0])] * len(rows[0]), repeatRows=1)
-            table.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e7eff1")),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, -1), (-1, -1), 0.6, BLUE)]))
-            story.extend([caption, table, Spacer(1, 6)])
+            rows = grid(block["rows"])
+            headers = block.get("header_rows", 1)
+            weights = block.get("column_widths", [1] * len(rows[0]))
+            style = [("VALIGN", (0, 0), (-1, -1), "TOP"),
+                     ("LINEBELOW", (0, -1), (-1, -1), 0.6, BLUE)]
+            if "header_rows" in block:
+                tracked = table_cells.setdefault(str(number), [])
+                # Make the caption a non-repeating row so long tables can fill this page.
+                caption = paragraph(block["caption"], 10, BLUE)
+                style.extend([("BACKGROUND", (0, 1), (-1, headers), colors.HexColor("#e7eff1")),
+                              ("LINEBELOW", (0, headers), (-1, headers), 0.35, BLUE),
+                              ("LEFTPADDING", (0, 0), (-1, 0), 0),
+                              ("TOPPADDING", (0, 0), (-1, 0), 0),
+                              ("BOTTOMPADDING", (0, 0), (-1, 0), 5)])
+                if len(rows[0]) > 1:
+                    style.append(("SPAN", (0, 0), (-1, 0)))
+                style.extend(("SPAN", (c0, r0+1), (c1, r1+1)) for r0,c0,r1,c1 in block["spans"])
+                cells = [[caption] + [""] * (len(rows[0])-1)]
+                cells.extend([paragraph(cell, 9, cell_position=(tracked, r, c))
+                              if "".join(inline(cell).itertext()).strip() else ""
+                              for c, cell in enumerate(row)] for r, row in enumerate(rows))
+                repeated = tuple(range(1, headers+1))
+            else:
+                style.append(("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e7eff1")))
+                story.append(paragraph(block["caption"], 10, BLUE, keepWithNext=True))
+                cells = [[paragraph(cell, 9) for cell in row] for row in rows]
+                repeated = 1
+            table = LongTable(cells, colWidths=[COLUMN * (w / sum(weights)) for w in weights],
+                              repeatRows=repeated, style=TableStyle(style))
+            story.append(table)
+            if block.get("notes"):
+                story.append(Spacer(1, 3))
+                story.extend(paragraph(note, 9) for note in block["notes"])
+            story.append(Spacer(1, 6))
         else:
             size = {"paragraph": 10.8, "note": 9, "reference": 9.2, "meta": 9.4}[kind]
             story.append(paragraph(block["text"], size, BLUE if kind == "note" else colors.black))
@@ -109,6 +186,12 @@ def build(manifest, output, font=None):
         frame = Frame(MARGIN, MARGIN, COLUMN, HEIGHT - 2*MARGIN, 0, 0, 0, 0)
         doc.addPageTemplates(PageTemplate("article", [frame], onPage=footer))
         doc.build(story)
+        if specs:
+            from pdf_regions import insert_all
+            insert_all(name, source_pdf, specs, placements)
+        if table_cells:
+            from table_pdf import save_table_cells
+            save_table_cells(name, table_cells)
         os.replace(name, output)
     finally:
         Path(name).unlink(missing_ok=True)
@@ -119,7 +202,8 @@ if __name__ == "__main__":
     parser.add_argument("manifest", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--font", help="Embeddable Chinese TrueType file")
+    parser.add_argument("--source-pdf", type=Path, help="Original PDF for region-based figures and equations")
     args = parser.parse_args()
     if args.output.suffix.lower() != ".pdf":
         parser.error("Output must have the .pdf extension")
-    build(args.manifest, args.output, args.font)
+    build(args.manifest, args.output, args.font, args.source_pdf)

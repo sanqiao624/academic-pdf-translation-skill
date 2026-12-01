@@ -44,7 +44,7 @@ Unless the user specifies otherwise:
 
 ### 1. Inspect the Complete Paper
 
-For PDF deliverables, prepare and review the [source inventory](references/content-audit.md) before drafting. Use its IDs to track the translated blocks and record source pages for material that spans pages.
+For PDF deliverables, prepare and review the [source inventory](references/content-audit.md) before drafting. Use its IDs to track the translated blocks and record source pages for material that spans pages. Extract native PDF text by default. Review the proposed reading order and continuations on the original pages. Opt in to OCR only for selected regions confirmed to need it, and check any recognized values and symbols against the image.
 
 Before formal translation, read enough of the entire paper to establish an internal context map:
 
@@ -126,6 +126,8 @@ Before completion, check:
 
 ### Figures
 
+When one figure includes mixed raster panels, vector overlays or separate text labels, preserve the whole original page region. For displayed equations that need the original arrangement, include the formula and printed number in the same region. Use the [original-region workflow](references/pdf-workflow.md#original-figures-and-displayed-equations) and review the appearance against the source.
+
 - Preserve every requested figure and its number.
 - Translate the caption and all reliably readable titles, axes, legends, annotations, and labels.
 - If editing the original figure is inappropriate, retain the original image and provide a complete Chinese label key immediately below it.
@@ -133,6 +135,8 @@ Before completion, check:
 - Mark unreadable labels explicitly; never invent them.
 
 ### Tables
+
+Check repeated table numbers and continuation labels against the source pages. Use the [continued-table workflow](references/pdf-workflow.md#continued-tables-and-merged-cells) for matched fragments, merged cells, multiple header rows and table notes.
 
 - Preserve table number, row and column structure, numerical values, units, symbols, and notes.
 - Translate titles, headers, and textual cells.
@@ -146,7 +150,7 @@ Before completion, check:
 
 ## PDF Deliverable
 
-For PDF output, follow [the PDF workflow](references/pdf-workflow.md). Prepare the translated manifest, run the bundled renderer and checker, inspect the rendered pages, then deliver the verified PDF. Use a different backend when the source requires layout features beyond the template.
+For PDF output, follow [the PDF workflow](references/pdf-workflow.md). Prepare the source and translated manifests and run `scripts/finish_pdf.py` to audit, render and check the PDF. Inspect the rendered pages, then deliver the verified PDF. Use a different backend when the source requires layout features beyond the template.
 
 When producing a translated PDF:
 
